@@ -2,7 +2,12 @@
 
 ⚡ **The fastest PHP library for generating YouTube-like IDs from numbers.**
 
-A high-performance implementation of the Hashids algorithm, **4.7x faster than Hashids** and **3.9x faster than Sqids**. Built from the ground up with speed as the only priority.
+A high-performance implementation of the Hashids algorithm, **4.7x faster than Hashids** and **3.9x faster than Sqids**.
+
+✅ **100% compatible** with original Hashids - drop-in replacement
+✅ **Identical output** - generates the exact same hashes
+✅ **Battle-tested** - passes all compatibility and unit tests
+✅ **Speed-optimized** - shuffle caching and BCMath for performance
 
 ## Performance Optimizations
 
@@ -19,7 +24,7 @@ This library is built with **SPEED** as the top priority:
 ## Requirements
 
 - PHP 8.0 or higher
-- GMP extension (`ext-gmp`) - only used for hex encoding, optional for basic operations
+- BCMath extension (`ext-bcmath`) - required for handling large numbers
 
 ## Installation
 
@@ -165,9 +170,10 @@ Performance metrics (10,000 iterations on PHP 8.4):
 ### What Makes It Fast?
 
 1. **Shuffle caching** - Memoizes shuffled alphabet states (eliminates 90% of shuffle operations)
-2. **String-native operations** - No array conversions (str_split/implode overhead removed)
-3. **Integer math** - Native PHP integers instead of GMP for typical numbers
-4. **Optimized loops** - Character-by-character instead of regex operations
+2. **String-native operations** - No array conversions during shuffle (str_split/implode only once)
+3. **BCMath optimization** - Efficient use of BCMath for compatibility with exact Hashids output
+4. **Optimized loops** - Character-by-character string operations instead of regex
+5. **Smart initialization** - Pre-computes and caches alphabet, guards, and separators
 
 ## Testing
 

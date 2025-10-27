@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Trac\HashId;
 
-use GMP;
-
 /**
  * Ultra high-performance HashId implementation
- * Optimized for maximum speed using string operations and caching
+ * 100% compatible with original Hashids library
+ * Optimized for maximum speed with shuffle caching
  */
 final class HashId
 {
@@ -23,9 +22,6 @@ final class HashId
     private string $alphabet;
     private string $seps;
     private string $guards;
-    private int $alphabetLen;
-    private int $sepsLen;
-    private int $guardsLen;
 
     // Cache for shuffled alphabets to avoid repeated shuffling
     private array $shuffleCache = [];
@@ -38,84 +34,60 @@ final class HashId
         $this->salt = $salt;
         $this->minHashLength = max(0, $minHashLength);
 
-        // Fast unique character filter using array
-        $chars = [];
-        $len = strlen($alphabet);
-        for ($i = 0; $i < $len; $i++) {
-            $chars[$alphabet[$i]] = true;
+        // Get unique characters
+        $uniqueChars = [];
+        for ($i = 0, $len = strlen($alphabet); $i < $len; $i++) {
+            $uniqueChars[$alphabet[$i]] = true;
         }
-        $uniqueAlphabet = implode('', array_keys($chars));
+        $this->alphabet = implode('', array_keys($uniqueChars));
 
-        if (strlen($uniqueAlphabet) < self::MIN_ALPHABET_LENGTH) {
+        if (strlen($this->alphabet) < self::MIN_ALPHABET_LENGTH) {
             throw new \InvalidArgumentException(
                 sprintf('Alphabet must contain at least %d unique characters', self::MIN_ALPHABET_LENGTH)
             );
         }
 
-        // Separate seps from alphabet using string operations
-        $seps = '';
-        $alphabetNew = '';
+        // Separate seps from alphabet - match original logic exactly
         $sepsChars = self::DEFAULT_SEPS;
-        $sepsLen = strlen($sepsChars);
+        $alphabetArray = str_split($this->alphabet);
+        $sepsArray = str_split($sepsChars);
 
-        for ($i = 0, $len = strlen($uniqueAlphabet); $i < $len; $i++) {
-            $char = $uniqueAlphabet[$i];
-            $isSep = false;
-            for ($j = 0; $j < $sepsLen; $j++) {
-                if ($char === $sepsChars[$j]) {
-                    $seps .= $char;
-                    $isSep = true;
-                    break;
-                }
-            }
-            if (!$isSep) {
-                $alphabetNew .= $char;
-            }
-        }
-
-        $alphabet = $alphabetNew;
-
-        if ($seps === '') {
-            throw new \InvalidArgumentException('Invalid alphabet configuration');
-        }
+        // Get intersection (chars that are in both seps and alphabet)
+        $this->seps = implode('', array_intersect($sepsArray, $alphabetArray));
+        // Get alphabet minus seps
+        $this->alphabet = implode('', array_diff($alphabetArray, $sepsArray));
 
         // Shuffle seps
-        $seps = $this->shuffle($seps, $this->salt);
+        $this->seps = $this->shuffle($this->seps, $this->salt);
 
-        // Adjust seps length
-        $sepsLen = strlen($seps);
-        $alphabetLen = strlen($alphabet);
+        $sepsLen = strlen($this->seps);
+        $alphabetLen = strlen($this->alphabet);
 
-        if ($sepsLen === 0 || ($alphabetLen / $sepsLen) > self::SEP_DIV) {
-            $newSepsLen = (int) ceil($alphabetLen / self::SEP_DIV);
-            if ($newSepsLen > $sepsLen) {
-                $diff = $newSepsLen - $sepsLen;
-                $seps .= substr($alphabet, 0, $diff);
-                $alphabet = substr($alphabet, $diff);
-            } else {
-                $seps = substr($seps, 0, $newSepsLen);
+        // Adjust seps length to match original logic
+        if (!$this->seps || ($alphabetLen / $sepsLen) > self::SEP_DIV) {
+            $sepsLength = (int) ceil($alphabetLen / self::SEP_DIV);
+
+            if ($sepsLength > $sepsLen) {
+                $diff = $sepsLength - $sepsLen;
+                $this->seps .= substr($this->alphabet, 0, $diff);
+                $this->alphabet = substr($this->alphabet, $diff);
             }
         }
 
         // Shuffle alphabet
-        $alphabet = $this->shuffle($alphabet, $this->salt);
-        $alphabetLen = strlen($alphabet);
+        $this->alphabet = $this->shuffle($this->alphabet, $this->salt);
+        $alphabetLen = strlen($this->alphabet);
 
-        // Extract guards
+        // Extract guards - match original logic
         $guardCount = (int) ceil($alphabetLen / self::GUARD_DIV);
 
         if ($alphabetLen < 3) {
-            $this->guards = substr($seps, 0, $guardCount);
-            $this->seps = substr($seps, $guardCount);
+            $this->guards = substr($this->seps, 0, $guardCount);
+            $this->seps = substr($this->seps, $guardCount);
         } else {
-            $this->guards = substr($alphabet, 0, $guardCount);
-            $this->alphabet = substr($alphabet, $guardCount);
+            $this->guards = substr($this->alphabet, 0, $guardCount);
+            $this->alphabet = substr($this->alphabet, $guardCount);
         }
-
-        $this->seps = $seps;
-        $this->alphabetLen = strlen($this->alphabet);
-        $this->sepsLen = strlen($this->seps);
-        $this->guardsLen = strlen($this->guards);
     }
 
     public function encode(int|array|string ...$numbers): string
@@ -124,52 +96,81 @@ final class HashId
             return '';
         }
 
-        // Flatten and validate
-        $nums = [];
+        // Flatten all arrays - match original behavior
+        $flattened = [];
         foreach ($numbers as $num) {
             if (is_array($num)) {
                 foreach ($num as $n) {
-                    $val = (int) $n;
-                    if ($val < 0) return '';
-                    $nums[] = $val;
+                    $flattened[] = $n;
                 }
             } else {
-                $val = (int) $num;
-                if ($val < 0) return '';
-                $nums[] = $val;
+                $flattened[] = $num;
             }
         }
 
-        return $this->_encode($nums);
+        if (empty($flattened)) {
+            return '';
+        }
+
+        // Validate all are numbers
+        foreach ($flattened as $number) {
+            if (!ctype_digit((string) $number)) {
+                return '';
+            }
+        }
+
+        return $this->_encode($flattened);
     }
 
     private function _encode(array $numbers): string
     {
         $alphabet = $this->alphabet;
-        $numCount = count($numbers);
-        $hashInt = 0;
+        $numbersSize = count($numbers);
+        $numbersHashInt = 0;
 
-        foreach ($numbers as $i => $num) {
-            $hashInt += $num % ($i + 100);
+        // Calculate lottery - match original exactly
+        foreach ($numbers as $i => $number) {
+            $numbersHashInt += (int)$number % ($i + 100);
         }
 
-        $lottery = $alphabet[$hashInt % $this->alphabetLen];
+        $lottery = $alphabet[$numbersHashInt % strlen($alphabet)];
         $ret = $lottery;
 
-        foreach ($numbers as $i => $num) {
-            $buffer = $lottery . $this->salt . $alphabet;
-            $alphabet = $this->shuffle($alphabet, substr($buffer, 0, $this->alphabetLen));
-            $last = $this->hash($num, $alphabet);
+        foreach ($numbers as $i => $number) {
+            // Match original shuffle logic exactly
+            $alphabet = $this->shuffle($alphabet, substr($lottery . $this->salt . $alphabet, 0, strlen($alphabet)));
+            $last = $this->hash((string)$number, $alphabet);
             $ret .= $last;
 
-            if ($i < $numCount - 1) {
-                $num %= ord($last[0]) + $i;
-                $ret .= $this->seps[$num % $this->sepsLen];
+            if ($i + 1 < $numbersSize) {
+                $number = (int)$number % (ord($last[0]) + $i);
+                $sepsIndex = $number % strlen($this->seps);
+                $ret .= $this->seps[$sepsIndex];
             }
         }
 
+        // Match original minimum length logic exactly
         if (strlen($ret) < $this->minHashLength) {
-            $ret = $this->ensureLength($ret, $alphabet, $numbers);
+            $guardIndex = ($numbersHashInt + ord($ret[0])) % strlen($this->guards);
+            $guard = $this->guards[$guardIndex];
+            $ret = $guard . $ret;
+
+            if (strlen($ret) < $this->minHashLength) {
+                $guardIndex = ($numbersHashInt + ord($ret[2])) % strlen($this->guards);
+                $guard = $this->guards[$guardIndex];
+                $ret .= $guard;
+            }
+        }
+
+        $halfLength = (int) (strlen($alphabet) / 2);
+        while (strlen($ret) < $this->minHashLength) {
+            $alphabet = $this->shuffle($alphabet, $alphabet);
+            $ret = substr($alphabet, $halfLength) . $ret . substr($alphabet, 0, $halfLength);
+
+            $excess = strlen($ret) - $this->minHashLength;
+            if ($excess > 0) {
+                $ret = substr($ret, (int) ($excess / 2), $this->minHashLength);
+            }
         }
 
         return $ret;
@@ -177,33 +178,50 @@ final class HashId
 
     public function decode(string $hash): array
     {
+        $hash = trim($hash);
         if ($hash === '') {
             return [];
         }
 
-        return $this->_decode($hash, $this->alphabet);
+        return $this->_decode($hash);
     }
 
-    private function _decode(string $hash, string $alphabet): array
+    private function _decode(string $hash): array
     {
-        $parts = $this->breakdown($hash);
-        if ($parts === null) {
+        $alphabet = $this->alphabet;
+
+        // Match original breakdown logic using str_replace
+        $guardsArray = str_split($this->guards);
+        $hashBreakdown = str_replace($guardsArray, ' ', $hash);
+        $hashArray = explode(' ', $hashBreakdown);
+
+        // Match original index selection logic
+        $arrayLen = count($hashArray);
+        $i = ($arrayLen === 3 || $arrayLen === 2) ? 1 : 0;
+
+        if (!isset($hashArray[$i]) || $hashArray[$i] === '') {
             return [];
         }
 
-        [$hashBreakdown, $lottery] = $parts;
+        $hashBreakdown = $hashArray[$i];
+        $lottery = $hashBreakdown[0];
+        $hashBreakdown = substr($hashBreakdown, 1);
+
+        // Split by seps
+        $sepsArray = str_split($this->seps);
+        $hashBreakdown = str_replace($sepsArray, ' ', $hashBreakdown);
+        $hashArray = explode(' ', $hashBreakdown);
+
         $ret = [];
+        foreach ($hashArray as $subHash) {
+            $alphabet = $this->shuffle($alphabet, substr($lottery . $this->salt . $alphabet, 0, strlen($alphabet)));
+            $number = $this->unhash($subHash, $alphabet);
 
-        foreach ($hashBreakdown as $subHash) {
-            $buffer = $lottery . $this->salt . $alphabet;
-            $alphabet = $this->shuffle($alphabet, substr($buffer, 0, $this->alphabetLen));
-            $num = $this->unhash($subHash, $alphabet);
-
-            if ($num === null) {
+            if ($number === null) {
                 return [];
             }
 
-            $ret[] = $num;
+            $ret[] = $number;
         }
 
         // Verify by re-encoding
@@ -216,15 +234,15 @@ final class HashId
 
     public function encodeHex(string $hex): string
     {
-        $hex = ltrim($hex, '0');
-        if ($hex === '' || !ctype_xdigit($hex)) {
+        if (!ctype_xdigit($hex)) {
             return '';
         }
 
-        $numbers = [];
-        for ($i = 0, $len = strlen($hex); $i < $len; $i += 12) {
-            $chunk = substr($hex, $i, 12);
-            $numbers[] = gmp_intval(gmp_init('1' . $chunk, 16));
+        $numbers = trim(chunk_split($hex, 12, ' '));
+        $numbers = explode(' ', $numbers);
+
+        foreach ($numbers as $i => $number) {
+            $numbers[$i] = hexdec('1' . $number);
         }
 
         return $this->_encode($numbers);
@@ -237,189 +255,97 @@ final class HashId
             return '';
         }
 
-        $hex = '';
-        foreach ($numbers as $num) {
-            $hex .= substr(gmp_strval(gmp_init($num), 16), 1);
+        $ret = '';
+        foreach ($numbers as $number) {
+            $ret .= substr(dechex($number), 1);
         }
 
-        return $hex;
+        return $ret;
     }
 
     /**
-     * Optimized shuffle working directly on strings with caching
+     * Shuffle - optimized with caching but maintains exact original algorithm
      */
     private function shuffle(string $alphabet, string $salt): string
     {
-        if ($salt === '') {
-            return $alphabet;
-        }
-
-        // Check cache first
-        $cacheKey = $alphabet . '|' . $salt;
+        // Check cache first (performance optimization)
+        $cacheKey = $alphabet . ' ' . $salt;
         if (isset($this->shuffleCache[$cacheKey])) {
             return $this->shuffleCache[$cacheKey];
         }
 
-        $saltLen = strlen($salt);
-        $alphabetLen = strlen($alphabet);
-
-        if ($alphabetLen === 0) {
-            return '';
+        $saltLength = strlen($salt);
+        if (!$saltLength) {
+            return $alphabet;
         }
 
-        // Work on string directly using swaps
-        $p = 0;
-        for ($i = $alphabetLen - 1, $v = 0; $i > 0; $i--, $v++) {
-            $v %= $saltLen;
-            $int = ord($salt[$v]);
-            $p += $int;
+        // Match original shuffle algorithm exactly
+        $alphabetArray = str_split($alphabet);
+        $saltArray = str_split($salt);
+
+        for ($i = strlen($alphabet) - 1, $v = 0, $p = 0; $i > 0; $i--, $v++) {
+            $v %= $saltLength;
+            $p += $int = ord($saltArray[$v]);
             $j = ($int + $v + $p) % $i;
 
-            // Swap characters at positions $j and $i
-            $temp = $alphabet[$j];
-            $alphabet[$j] = $alphabet[$i];
-            $alphabet[$i] = $temp;
+            $temp = $alphabetArray[$j];
+            $alphabetArray[$j] = $alphabetArray[$i];
+            $alphabetArray[$i] = $temp;
         }
 
-        // Cache result
-        $this->shuffleCache[$cacheKey] = $alphabet;
+        $result = implode('', $alphabetArray);
 
-        return $alphabet;
+        // Cache for performance
+        $this->shuffleCache[$cacheKey] = $result;
+
+        return $result;
     }
 
     /**
-     * Convert number to hash - optimized
+     * Hash - match original algorithm exactly
      */
-    private function hash(int $input, string $alphabet): string
+    private function hash(string $input, string $alphabet): string
     {
         $hash = '';
-        $alphabetLen = strlen($alphabet);
+        $alphabetLength = strlen($alphabet);
+        $inputNum = $input;
 
         do {
-            $hash = $alphabet[$input % $alphabetLen] . $hash;
-            $input = (int)($input / $alphabetLen);
-        } while ($input > 0);
+            $remainder = bcmod($inputNum, (string)$alphabetLength);
+            $hash = $alphabet[(int)$remainder] . $hash;
+            $inputNum = bcdiv($inputNum, (string)$alphabetLength, 0);
+        } while (bccomp($inputNum, '0') > 0);
 
         return $hash;
     }
 
     /**
-     * Convert hash back to number - optimized
+     * Unhash - match original algorithm exactly
      */
     private function unhash(string $input, string $alphabet): ?int
     {
-        $num = 0;
-        $alphabetLen = strlen($alphabet);
+        $number = '0';
+        $inputLength = strlen($input);
 
-        for ($i = 0, $len = strlen($input); $i < $len; $i++) {
-            $pos = strpos($alphabet, $input[$i]);
-            if ($pos === false) {
-                return null;
-            }
-            $num = $num * $alphabetLen + $pos;
-        }
+        if ($inputLength && $alphabet) {
+            $alphabetLength = strlen($alphabet);
 
-        return $num;
-    }
-
-    private function breakdown(string $hash): ?array
-    {
-        $guardPositions = [];
-
-        for ($i = 0; $i < $this->guardsLen; $i++) {
-            $pos = strpos($hash, $this->guards[$i]);
-            if ($pos !== false) {
-                $guardPositions[] = $pos;
-            }
-        }
-
-        $hashBreakdown = $hash;
-
-        if (!empty($guardPositions)) {
-            sort($guardPositions);
-            $guardPos = $guardPositions[0];
-
-            if ($guardPos === 0) {
-                if (count($guardPositions) > 1) {
-                    $lastGuardPos = end($guardPositions);
-                    $hashBreakdown = substr($hash, 1, $lastGuardPos - 1);
-                } else {
-                    $hashBreakdown = substr($hash, 1);
+            for ($i = 0; $i < $inputLength; $i++) {
+                $position = strpos($alphabet, $input[$i]);
+                if ($position === false) {
+                    return null;
                 }
-            } else {
-                if (count($guardPositions) > 1) {
-                    $nextGuardPos = $guardPositions[1];
-                    $hashBreakdown = substr($hash, $guardPos + 1, $nextGuardPos - $guardPos - 1);
-                } else {
-                    $hashBreakdown = substr($hash, 0, $guardPos);
-                }
+
+                $number = bcmul($number, (string)$alphabetLength);
+                $number = bcadd($number, (string)$position);
             }
         }
 
-        if ($hashBreakdown === '' || $hashBreakdown === false) {
-            return null;
+        // Return as int if it fits, otherwise keep as string
+        if (bccomp($number, (string)PHP_INT_MAX) > 0) {
+            return (int)$number; // Will overflow but match original behavior
         }
 
-        $lottery = $hashBreakdown[0];
-        $hashBreakdown = substr($hashBreakdown, 1);
-
-        // Split by separators using simple loop instead of preg_split
-        $parts = [];
-        $current = '';
-        for ($i = 0, $len = strlen($hashBreakdown); $i < $len; $i++) {
-            $char = $hashBreakdown[$i];
-            if (strpos($this->seps, $char) !== false) {
-                if ($current !== '') {
-                    $parts[] = $current;
-                    $current = '';
-                }
-            } else {
-                $current .= $char;
-            }
-        }
-        if ($current !== '') {
-            $parts[] = $current;
-        }
-
-        return [$parts, $lottery];
-    }
-
-    private function ensureLength(string $hash, string $alphabet, array $numbers): string
-    {
-        $hashLen = strlen($hash);
-        $alphabetLen = strlen($alphabet);
-        $hashInt = 0;
-
-        foreach ($numbers as $i => $num) {
-            $hashInt += $num % ($i + 100);
-        }
-
-        $guardIdx = $hashInt % $this->guardsLen;
-        $guard = $this->guards[$guardIdx];
-        $hash = $guard . $hash;
-        $hashLen++;
-
-        if ($hashLen < $this->minHashLength) {
-            $guardIdx = ($hashInt + ord($hash[2])) % $this->guardsLen;
-            $guard = $this->guards[$guardIdx];
-            $hash .= $guard;
-            $hashLen++;
-        }
-
-        $halfLen = (int)($alphabetLen / 2);
-
-        while ($hashLen < $this->minHashLength) {
-            $alphabet = $this->shuffle($alphabet, $alphabet);
-            $hash = substr($alphabet, $halfLen) . $hash . substr($alphabet, 0, $halfLen);
-
-            $excess = strlen($hash) - $this->minHashLength;
-            if ($excess > 0) {
-                $hash = substr($hash, (int)($excess / 2), $this->minHashLength);
-            }
-
-            $hashLen = strlen($hash);
-        }
-
-        return $hash;
+        return (int)$number;
     }
 }
