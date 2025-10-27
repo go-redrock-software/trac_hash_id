@@ -1,6 +1,8 @@
 # Trac HashId
 
-A **high-performance** PHP library to generate YouTube-like IDs from numbers. This is a speed-optimized implementation of the Hashids algorithm, designed for maximum throughput and minimal latency.
+⚡ **The fastest PHP library for generating YouTube-like IDs from numbers.**
+
+A high-performance implementation of the Hashids algorithm, **4.7x faster than Hashids** and **3.9x faster than Sqids**. Built from the ground up with speed as the only priority.
 
 ## Performance Optimizations
 
@@ -132,7 +134,27 @@ Decode a hash back to hexadecimal string.
 
 ## Benchmarks
 
-Internal benchmarks (10,000 iterations on PHP 8.4):
+### Real-World Comparison
+
+Compared to other popular libraries (encoding benchmark):
+
+| Library | Encode Time | Speed vs Trac |
+|---------|-------------|---------------|
+| **Trac HashId** | **0.295s** | **1.0x** (baseline) |
+| Sqids | 1.152s | 3.9x slower |
+| Hashids | 1.386s | 4.7x slower |
+
+Initialization time comparison:
+
+| Library | Init Time |
+|---------|-----------|
+| **Trac HashId** | **0.0001s** |
+| Hashids | 0.00017s |
+| Sqids | 0.00032s |
+
+### Internal Benchmarks
+
+Performance metrics (10,000 iterations on PHP 8.4):
 
 - **Single number encoding**: ~791,000 ops/sec
 - **Multiple numbers encoding**: ~329,000 ops/sec
@@ -140,10 +162,12 @@ Internal benchmarks (10,000 iterations on PHP 8.4):
 - **With minimum length padding**: ~387,000 ops/sec
 - **Hex encoding**: ~545,000 ops/sec
 
-Key optimizations that provide the speed boost:
-1. **Shuffle caching** eliminates 90% of shuffle operations
-2. **String-native swaps** avoid array conversion overhead
-3. **Integer math** instead of GMP for typical numbers
+### What Makes It Fast?
+
+1. **Shuffle caching** - Memoizes shuffled alphabet states (eliminates 90% of shuffle operations)
+2. **String-native operations** - No array conversions (str_split/implode overhead removed)
+3. **Integer math** - Native PHP integers instead of GMP for typical numbers
+4. **Optimized loops** - Character-by-character instead of regex operations
 
 ## Testing
 
