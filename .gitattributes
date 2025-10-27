@@ -1,0 +1,13 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Exclude from dist archives
+/.github        export-ignore
+/tests          export-ignore
+/benchmark.php  export-ignore
+/example.php    export-ignore
+/phpunit.xml    export-ignore
+/PERFORMANCE.md export-ignore
+/.editorconfig  export-ignore
+/.gitattributes export-ignore
+/.gitignore     export-ignore

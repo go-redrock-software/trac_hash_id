@@ -1,0 +1,24 @@
+{
+    "name": "trac/hash-id",
+    "description": "High-performance PHP library to generate YouTube-like IDs from numbers",
+    "keywords": ["hashids", "hash", "encode", "decode", "obfuscate", "id", "performance"],
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.0",
+        "ext-gmp": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Trac\\HashId\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Trac\\HashId\\Tests\\": "tests/"
+        }
+    }
+}
