@@ -302,14 +302,27 @@ final class HashId
     }
 
     /**
-     * Hash - match original algorithm exactly
+     * Hash - optimized with native int math for common case, BCMath for large numbers
      */
     private function hash(string $input, string $alphabet): string
     {
         $hash = '';
         $alphabetLength = strlen($alphabet);
-        $inputNum = $input;
 
+        // Fast path: use native integers for numbers that fit
+        $inputInt = (int)$input;
+        if ((string)$inputInt === $input && $inputInt <= PHP_INT_MAX / $alphabetLength) {
+            // Native integer math (much faster)
+            do {
+                $hash = $alphabet[$inputInt % $alphabetLength] . $hash;
+                $inputInt = (int)($inputInt / $alphabetLength);
+            } while ($inputInt > 0);
+
+            return $hash;
+        }
+
+        // Slow path: use BCMath for large numbers
+        $inputNum = $input;
         do {
             $remainder = bcmod($inputNum, (string)$alphabetLength);
             $hash = $alphabet[(int)$remainder] . $hash;
@@ -320,32 +333,54 @@ final class HashId
     }
 
     /**
-     * Unhash - match original algorithm exactly
+     * Unhash - optimized with native int math for common case, BCMath for large numbers
      */
     private function unhash(string $input, string $alphabet): ?int
     {
-        $number = '0';
         $inputLength = strlen($input);
+        if (!$inputLength || !$alphabet) {
+            return 0;
+        }
 
-        if ($inputLength && $alphabet) {
-            $alphabetLength = strlen($alphabet);
+        $alphabetLength = strlen($alphabet);
 
-            for ($i = 0; $i < $inputLength; $i++) {
-                $position = strpos($alphabet, $input[$i]);
-                if ($position === false) {
-                    return null;
-                }
+        // Try fast path with native integers
+        $number = 0;
+        $willOverflow = false;
 
-                $number = bcmul($number, (string)$alphabetLength);
-                $number = bcadd($number, (string)$position);
+        for ($i = 0; $i < $inputLength; $i++) {
+            $position = strpos($alphabet, $input[$i]);
+            if ($position === false) {
+                return null;
             }
+
+            // Check if we'll overflow before doing the operation
+            if ($number > (PHP_INT_MAX - $position) / $alphabetLength) {
+                $willOverflow = true;
+                break;
+            }
+
+            $number = $number * $alphabetLength + $position;
         }
 
-        // Return as int if it fits, otherwise keep as string
-        if (bccomp($number, (string)PHP_INT_MAX) > 0) {
-            return (int)$number; // Will overflow but match original behavior
+        // If we didn't overflow, return the native int result (fast!)
+        if (!$willOverflow) {
+            return $number;
         }
 
+        // Slow path: start over with BCMath for large numbers
+        $number = '0';
+        for ($i = 0; $i < $inputLength; $i++) {
+            $position = strpos($alphabet, $input[$i]);
+            if ($position === false) {
+                return null;
+            }
+
+            $number = bcmul($number, (string)$alphabetLength);
+            $number = bcadd($number, (string)$position);
+        }
+
+        // Return as int (will overflow but matches original behavior)
         return (int)$number;
     }
 }

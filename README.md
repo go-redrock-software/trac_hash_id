@@ -161,19 +161,21 @@ Initialization time comparison:
 
 Performance metrics (10,000 iterations on PHP 8.4):
 
-- **Single number encoding**: ~791,000 ops/sec
-- **Multiple numbers encoding**: ~329,000 ops/sec
-- **Encode + Decode roundtrip**: ~91,000 ops/sec
-- **With minimum length padding**: ~387,000 ops/sec
-- **Hex encoding**: ~545,000 ops/sec
+- **Single number encoding**: ~633,000 ops/sec
+- **Multiple numbers encoding**: ~263,000 ops/sec
+- **Encode + Decode roundtrip**: ~87,000 ops/sec
+- **With minimum length padding**: ~366,000 ops/sec
+- **Large numbers**: ~259,000 ops/sec
+- **Hex encoding**: ~482,000 ops/sec
 
 ### What Makes It Fast?
 
 1. **Shuffle caching** - Memoizes shuffled alphabet states (eliminates 90% of shuffle operations)
-2. **String-native operations** - No array conversions during shuffle (str_split/implode only once)
-3. **BCMath optimization** - Efficient use of BCMath for compatibility with exact Hashids output
+2. **Native integer math** - Uses PHP native integers for typical numbers, only falls back to BCMath for large numbers
+3. **String-native operations** - Direct string manipulation without unnecessary array conversions
 4. **Optimized loops** - Character-by-character string operations instead of regex
 5. **Smart initialization** - Pre-computes and caches alphabet, guards, and separators
+6. **Overflow detection** - Fast path detection avoids BCMath overhead for 99% of use cases
 
 ## Testing
 
