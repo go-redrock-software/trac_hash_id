@@ -1,9 +1,19 @@
 {
     "name": "trac/hash-id",
-    "description": "High-performance PHP library to generate YouTube-like IDs from numbers",
+    "description": "High-performance PHP library to generate YouTube-like IDs from numbers. Drop-in replacement for Hashids, 4.7x faster.",
     "keywords": ["hashids", "hash", "encode", "decode", "obfuscate", "id", "performance"],
     "license": "MIT",
     "type": "library",
+    "authors": [
+        {
+            "name": "Trac",
+            "role": "Developer"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/trac/hash-id/issues",
+        "source": "https://github.com/trac/hash-id"
+    },
     "require": {
         "php": "^8.0",
         "ext-bcmath": "*"
@@ -21,5 +31,8 @@
         "psr-4": {
             "Trac\\HashId\\Tests\\": "tests/"
         }
+    },
+    "config": {
+        "sort-packages": true
     }
 }

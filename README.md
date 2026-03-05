@@ -14,7 +14,7 @@ A high-performance implementation of the Hashids algorithm, **4.7x faster than H
 This library is built with **SPEED** as the top priority:
 
 - **Shuffle Caching**: Memoizes shuffled alphabet states to avoid repeated expensive shuffling operations
-- **String-Native Operations**: Works directly on strings without array conversions (no str_split/implode overhead)
+- **String-Native Operations**: Minimizes array conversions in hot paths
 - **Integer Math**: Uses native PHP integers instead of GMP for hash/unhash (GMP only for hex encoding where needed)
 - **Minimal Allocations**: Reduces memory allocations and string copying
 - **Optimized Loops**: Replaced regex operations with simple character-by-character loops
@@ -95,7 +95,7 @@ $hash = $hashId->encode(1, [2, 3], 4);
 
 ## API
 
-### `__construct(string $salt = '', int $minHashLength = 0, string $alphabet = '')`
+### `__construct(string $salt = '', int $minHashLength = 0, string $alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890')`
 
 Create a new HashId instance.
 
@@ -189,7 +189,7 @@ vendor/bin/phpunit
 1. **Not for Security**: This library obfuscates IDs but does NOT encrypt them. Do not use for sensitive data.
 2. **Negative Numbers**: Not supported. Will return empty string.
 3. **Consistency**: Same input always produces same output with same salt.
-4. **No Curse Words**: Algorithm avoids common English curse words in output.
+4. **Curse Word Avoidance**: The Hashids algorithm uses separator characters to reduce the likelihood of common English curse words in output.
 
 ## License
 

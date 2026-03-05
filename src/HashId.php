@@ -16,14 +16,13 @@ final class HashId
     private const MIN_ALPHABET_LENGTH = 16;
     private const SEP_DIV = 3.5;
     private const GUARD_DIV = 12;
+    private const MAX_CACHE_SIZE = 256;
 
     private string $salt;
     private int $minHashLength;
     private string $alphabet;
     private string $seps;
     private string $guards;
-
-    // Cache for shuffled alphabets to avoid repeated shuffling
     private array $shuffleCache = [];
 
     public function __construct(
@@ -178,7 +177,6 @@ final class HashId
 
     public function decode(string $hash): array
     {
-        $hash = trim($hash);
         if ($hash === '') {
             return [];
         }
@@ -269,7 +267,7 @@ final class HashId
     private function shuffle(string $alphabet, string $salt): string
     {
         // Check cache first (performance optimization)
-        $cacheKey = $alphabet . ' ' . $salt;
+        $cacheKey = strlen($alphabet) . "\0" . $alphabet . "\0" . $salt;
         if (isset($this->shuffleCache[$cacheKey])) {
             return $this->shuffleCache[$cacheKey];
         }
@@ -295,7 +293,11 @@ final class HashId
 
         $result = implode('', $alphabetArray);
 
-        // Cache for performance
+        // Evict oldest entries if cache is full
+        if (count($this->shuffleCache) >= self::MAX_CACHE_SIZE) {
+            array_splice($this->shuffleCache, 0, (int) (self::MAX_CACHE_SIZE / 4));
+        }
+
         $this->shuffleCache[$cacheKey] = $result;
 
         return $result;
@@ -339,7 +341,7 @@ final class HashId
     {
         $inputLength = strlen($input);
         if (!$inputLength || !$alphabet) {
-            return 0;
+            return null;
         }
 
         $alphabetLength = strlen($alphabet);
@@ -380,7 +382,10 @@ final class HashId
             $number = bcadd($number, (string)$position);
         }
 
-        // Return as int (will overflow but matches original behavior)
+        if (bccomp($number, (string)PHP_INT_MAX) > 0) {
+            return null;
+        }
+
         return (int)$number;
     }
 }
