@@ -1,0 +1,96 @@
+stages:
+  - test
+  - analysis
+
+# ── Tests ─────────────────────────────────────────────────────────────
+
+.test-template: &test-template
+  stage: test
+  image: php:${PHP_VERSION}-cli
+  before_script:
+    - apt-get update -qq && apt-get install -yqq git unzip libzip-dev > /dev/null
+    - docker-php-ext-install bcmath > /dev/null
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install --no-interaction --prefer-dist --quiet
+  script:
+    - vendor/bin/phpunit --log-junit report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+  tags:
+    - aws-docker-arm
+
+test:php8.2:
+  <<: *test-template
+  variables:
+    PHP_VERSION: "8.2"
+
+test:php8.3:
+  <<: *test-template
+  variables:
+    PHP_VERSION: "8.3"
+
+test:php8.4:
+  <<: *test-template
+  variables:
+    PHP_VERSION: "8.4"
+
+# ── Coverage ──────────────────────────────────────────────────────────
+
+test:coverage:
+  stage: test
+  image: php:8.4-cli
+  before_script:
+    - apt-get update -qq && apt-get install -yqq git unzip libzip-dev > /dev/null
+    - docker-php-ext-install bcmath > /dev/null
+    - pecl install xdebug > /dev/null && docker-php-ext-enable xdebug
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install --no-interaction --prefer-dist --quiet
+  script:
+    - XDEBUG_MODE=coverage vendor/bin/phpunit
+        --log-junit report.xml
+        --coverage-text
+        --coverage-cobertura coverage.xml
+        --coverage-html coverage-html/
+  coverage: '/Lines:\s+(\d+\.\d+)%/'
+  artifacts:
+    when: always
+    paths:
+      - coverage-html/
+    reports:
+      junit: report.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+# ── Qodana ────────────────────────────────────────────────────────────
+
+qodana:
+  stage: analysis
+  image:
+    name: jetbrains/qodana-php:latest
+    entrypoint: [""]
+  variables:
+    QODANA_TOKEN: ${QODANA_TOKEN}
+  script:
+    - qodana scan
+        --results-dir=$CI_PROJECT_DIR/qodana-results
+        --report-dir=$CI_PROJECT_DIR/qodana-report
+        --cache-dir=$CI_PROJECT_DIR/.qodana-cache
+  tags:
+    - aws-docker-arm
+  artifacts:
+    when: always
+    paths:
+      - qodana-report/
+      - qodana-results/qodana.sarif.json
+    reports:
+      sast: qodana-results/qodana.sarif.json
+  cache:
+    key: qodana-cache
+    paths:
+      - .qodana-cache/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

@@ -1,0 +1,21 @@
+version: "1.0"
+
+linter: jetbrains/qodana-php:latest
+
+php:
+  version: "8.4"
+
+include:
+  - name: PhpDeprecationInspection
+  - name: PhpUnusedLocalVariableInspection
+  - name: PhpUnusedPrivateMethodInspection
+  - name: PhpUnusedPrivateFieldInspection
+  - name: SecurityAdvisoriesInspection
+
+exclude:
+  - name: All
+    paths:
+      - vendor
+      - tests
+      - benchmark.php
+      - example.php
