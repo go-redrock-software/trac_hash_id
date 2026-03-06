@@ -7,18 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Comprehensive test suite: 200 tests, 19,000+ assertions, 100% line coverage
+- Fuzz testing with property-based randomized inputs (roundtrip, collision, alphabet containment)
+- Mutation testing with Infection (93% MSI)
+- GitLab CI pipeline with multi-PHP matrix (8.2-8.4), Cobertura coverage, and Qodana analysis
+- Composer scripts: `test`, `test:coverage`, `test:mutate`
+
+### Changed
+- Minimum PHP version bumped from 8.0 to 8.2
+- Updated GitHub Actions to test PHP 8.2-8.4 only
+- Updated CONTRIBUTING.md with quality gate requirements
+
 ### Fixed
 - Bounded shuffle cache to prevent memory growth in long-running processes
 - Fixed `unhash` returning `0` instead of `null` for empty input
 - Fixed silent integer overflow for numbers exceeding `PHP_INT_MAX`
 - Fixed cache key collision when alphabet or salt contains spaces
 - Removed non-standard `trim()` in `decode()` for strict Hashids compatibility
-
-### Changed
-- Improved README accuracy (API docs, performance claims)
-- Added `.gitattributes` for cleaner dist archives
-- Added `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`
-- Added `authors` and `support` fields to `composer.json`
 
 ## [1.0.0] - 2025-10-28
 

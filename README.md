@@ -23,7 +23,7 @@ This library is built with **SPEED** as the top priority:
 
 ## Requirements
 
-- PHP 8.0 or higher
+- PHP 8.2 or higher
 - BCMath extension (`ext-bcmath`) - required for handling large numbers
 
 ## Installation
@@ -181,7 +181,15 @@ Performance metrics (10,000 iterations on PHP 8.4):
 
 ```bash
 composer install
-vendor/bin/phpunit
+
+# Run tests
+composer test
+
+# Run tests with coverage report
+composer test:coverage
+
+# Run mutation testing (requires Xdebug)
+composer test:mutate
 ```
 
 ## Important Notes
