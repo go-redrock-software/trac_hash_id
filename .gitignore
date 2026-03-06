@@ -6,3 +6,7 @@ composer.lock
 .vscode/
 .claude/
 *.cache
+coverage-html/
+infection.log
+infection-summary.log
+.gitlab-ci-local/
