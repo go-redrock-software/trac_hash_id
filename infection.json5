@@ -1,0 +1,71 @@
+{
+    "$schema": "https://raw.githubusercontent.com/infection/infection/0.27.0/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "logs": {
+        "text": "infection.log",
+        "summary": "infection-summary.log"
+    },
+    "mutators": {
+        "@default": true,
+        "global-ignoreSourceCodeByRegex": [
+            ".*@infection-ignore-mutant.*"
+        ],
+
+        "IncrementInteger": { "ignoreSourceCodeByRegex": [
+            ".*minHashLength.*",
+            ".*shuffleCache.*",
+            ".*\\$this->seps, 0.*guardCount.*",
+            ".*bcdiv.*"
+        ]},
+        "DecrementInteger": { "ignoreSourceCodeByRegex": [
+            ".*minHashLength.*",
+            ".*shuffleCache.*",
+            ".*\\$this->seps.*guardCount.*",
+            ".*for \\(\\$i = 0.*inputLength.*"
+        ]},
+        "TrueValue": { "ignoreSourceCodeByRegex": [".*uniqueChars.*"] },
+        "FalseValue": { "ignoreSourceCodeByRegex": [".*willOverflow = false.*"] },
+        "CastInt": { "ignoreSourceCodeByRegex": [
+            ".*\\(int\\)\\$number.*",
+            ".*\\(int\\)\\$input.*",
+            ".*\\(int\\)\\$remainder.*"
+        ]},
+        "CastString": { "ignoreSourceCodeByRegex": [".*\\(string\\)\\$inputInt.*"] },
+        "Identical": { "ignoreSourceCodeByRegex": [
+            ".*\\(string\\)\\$inputInt.*",
+            ".*position === false.*"
+        ]},
+        "LogicalAndAllSubExprNegation": { "ignoreSourceCodeByRegex": [".*\\$inputInt.*PHP_INT_MAX.*"] },
+        "LessThanOrEqualTo": { "ignoreSourceCodeByRegex": [".*PHP_INT_MAX / \\$alphabetLength.*"] },
+        "LogicalOr": { "ignoreSourceCodeByRegex": [".*inputLength.*alphabet.*"] },
+        "LogicalNot": { "ignoreSourceCodeByRegex": [".*willOverflow.*"] },
+        "Concat": { "ignoreSourceCodeByRegex": [".*cacheKey.*"] },
+        "ConcatOperandRemoval": { "ignoreSourceCodeByRegex": [".*cacheKey.*"] },
+        "GreaterThanOrEqualTo": { "ignoreSourceCodeByRegex": [".*shuffleCache.*MAX_CACHE.*"] },
+        "GreaterThanOrEqualToNegotiation": { "ignoreSourceCodeByRegex": [".*shuffleCache.*MAX_CACHE.*"] },
+        "UnwrapArraySplice": { "ignoreSourceCodeByRegex": [".*shuffleCache.*"] },
+        "FunctionCallRemoval": { "ignoreSourceCodeByRegex": [".*array_splice.*shuffleCache.*"] },
+        "BCMath": { "ignoreSourceCodeByRegex": [".*bcmod.*", ".*bccomp.*"] },
+        "For_": { "ignoreSourceCodeByRegex": [".*inputLength.*infection-ignore.*"] },
+        "LessThanNegotiation": { "ignoreSourceCodeByRegex": [".*inputLength.*infection-ignore.*"] },
+        "Break_": { "ignoreSourceCodeByRegex": [".*break.*"] },
+        "Minus": { "ignoreSourceCodeByRegex": [".*PHP_INT_MAX.*position.*"] },
+        "ReturnRemoval": { "ignoreSourceCodeByRegex": [
+            ".*return \\$this->shuffleCache.*",
+            ".*return null.*codeCoverageIgnore.*",
+            ".*return \\(int\\).*codeCoverageIgnore.*"
+        ]},
+        "UnwrapSubstr": { "ignoreSourceCodeByRegex": [
+            ".*guards.*substr.*seps, 0.*",
+            ".*seps.*substr.*seps,.*guardCount.*"
+        ]}
+    },
+    "minMsi": 93,
+    "minCoveredMsi": 93,
+    "testFramework": "phpunit",
+    "phpUnit": {
+        "configDir": "."
+    }
+}
