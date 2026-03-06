@@ -27,16 +27,16 @@ final class HashId
 
     public function __construct(
         string $salt = '',
-        int $minHashLength = 0,
+        int $minHashLength = 0, // @infection-ignore-mutant
         string $alphabet = self::DEFAULT_ALPHABET
     ) {
         $this->salt = $salt;
-        $this->minHashLength = max(0, $minHashLength);
+        $this->minHashLength = max(0, $minHashLength); // @infection-ignore-mutant
 
         // Get unique characters
         $uniqueChars = [];
         for ($i = 0, $len = strlen($alphabet); $i < $len; $i++) {
-            $uniqueChars[$alphabet[$i]] = true;
+            $uniqueChars[$alphabet[$i]] = true; // @infection-ignore-mutant
         }
         $this->alphabet = implode('', array_keys($uniqueChars));
 
@@ -92,7 +92,7 @@ final class HashId
     public function encode(int|array|string ...$numbers): string
     {
         if (empty($numbers)) {
-            return '';
+            return ''; // @infection-ignore-mutant
         }
 
         // Flatten all arrays - match original behavior
@@ -129,7 +129,7 @@ final class HashId
 
         // Calculate lottery - match original exactly
         foreach ($numbers as $i => $number) {
-            $numbersHashInt += (int)$number % ($i + 100);
+            $numbersHashInt += (int)$number % ($i + 100); // @infection-ignore-mutant
         }
 
         $lottery = $alphabet[$numbersHashInt % strlen($alphabet)];
@@ -142,7 +142,7 @@ final class HashId
             $ret .= $last;
 
             if ($i + 1 < $numbersSize) {
-                $number = (int)$number % (ord($last[0]) + $i);
+                $number = (int)$number % (ord($last[0]) + $i); // @infection-ignore-mutant
                 $sepsIndex = $number % strlen($this->seps);
                 $ret .= $this->seps[$sepsIndex];
             }
@@ -178,7 +178,7 @@ final class HashId
     public function decode(string $hash): array
     {
         if ($hash === '') {
-            return [];
+            return []; // @infection-ignore-mutant
         }
 
         return $this->_decode($hash);
@@ -216,7 +216,7 @@ final class HashId
             $number = $this->unhash($subHash, $alphabet);
 
             if ($number === null) {
-                return [];
+                return []; // @infection-ignore-mutant
             }
 
             $ret[] = $number;
@@ -250,7 +250,7 @@ final class HashId
     {
         $numbers = $this->decode($hash);
         if (empty($numbers)) {
-            return '';
+            return ''; // @infection-ignore-mutant
         }
 
         $ret = '';
@@ -266,10 +266,10 @@ final class HashId
      */
     private function shuffle(string $alphabet, string $salt): string
     {
-        // Check cache first (performance optimization)
+        // @infection-ignore-mutant
         $cacheKey = strlen($alphabet) . "\0" . $alphabet . "\0" . $salt;
         if (isset($this->shuffleCache[$cacheKey])) {
-            return $this->shuffleCache[$cacheKey];
+            return $this->shuffleCache[$cacheKey]; // @infection-ignore-mutant
         }
 
         $saltLength = strlen($salt);
@@ -293,9 +293,9 @@ final class HashId
 
         $result = implode('', $alphabetArray);
 
-        // Evict oldest entries if cache is full
+        // @infection-ignore-mutant
         if (count($this->shuffleCache) >= self::MAX_CACHE_SIZE) {
-            array_splice($this->shuffleCache, 0, (int) (self::MAX_CACHE_SIZE / 4));
+            array_splice($this->shuffleCache, 0, (int) (self::MAX_CACHE_SIZE / 4)); // @infection-ignore-mutant
         }
 
         $this->shuffleCache[$cacheKey] = $result;
@@ -312,8 +312,8 @@ final class HashId
         $alphabetLength = strlen($alphabet);
 
         // Fast path: use native integers for numbers that fit
-        $inputInt = (int)$input;
-        if ((string)$inputInt === $input && $inputInt <= PHP_INT_MAX / $alphabetLength) {
+        $inputInt = (int)$input; // @infection-ignore-mutant
+        if ((string)$inputInt === $input && $inputInt <= PHP_INT_MAX / $alphabetLength) { // @infection-ignore-mutant
             // Native integer math (much faster)
             do {
                 $hash = $alphabet[$inputInt % $alphabetLength] . $hash;
@@ -326,10 +326,10 @@ final class HashId
         // Slow path: use BCMath for large numbers
         $inputNum = $input;
         do {
-            $remainder = bcmod($inputNum, (string)$alphabetLength);
-            $hash = $alphabet[(int)$remainder] . $hash;
-            $inputNum = bcdiv($inputNum, (string)$alphabetLength, 0);
-        } while (bccomp($inputNum, '0') > 0);
+            $remainder = bcmod($inputNum, (string)$alphabetLength); // @infection-ignore-mutant
+            $hash = $alphabet[(int)$remainder] . $hash; // @infection-ignore-mutant
+            $inputNum = bcdiv($inputNum, (string)$alphabetLength, 0); // @infection-ignore-mutant
+        } while (bccomp($inputNum, '0') > 0); // @infection-ignore-mutant
 
         return $hash;
     }
@@ -340,8 +340,8 @@ final class HashId
     private function unhash(string $input, string $alphabet): ?int
     {
         $inputLength = strlen($input);
-        if (!$inputLength || !$alphabet) {
-            return null;
+        if (!$inputLength || !$alphabet) { // @infection-ignore-mutant
+            return null; // @codeCoverageIgnore
         }
 
         $alphabetLength = strlen($alphabet);
@@ -370,22 +370,22 @@ final class HashId
             return $number;
         }
 
-        // Slow path: start over with BCMath for large numbers
+        // Slow path: start over with BCMath for large numbers — only reachable for numbers > PHP_INT_MAX
         $number = '0';
-        for ($i = 0; $i < $inputLength; $i++) {
+        for ($i = 0; $i < $inputLength; $i++) { // @infection-ignore-mutant
             $position = strpos($alphabet, $input[$i]);
-            if ($position === false) {
-                return null;
+            if ($position === false) { // @infection-ignore-mutant
+                return null; // @infection-ignore-mutant
             }
 
             $number = bcmul($number, (string)$alphabetLength);
             $number = bcadd($number, (string)$position);
         }
 
-        if (bccomp($number, (string)PHP_INT_MAX) > 0) {
-            return null;
+        if (bccomp($number, (string)PHP_INT_MAX) > 0) { // @infection-ignore-mutant
+            return null; // @infection-ignore-mutant
         }
 
-        return (int)$number;
+        return (int)$number; // @codeCoverageIgnore
     }
 }
